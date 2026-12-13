@@ -2,75 +2,68 @@ package utils;
 
 import exceptions.EntradaSalidaException;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
+import java.util.Scanner;
 
 /**
- * Clase de utilidad para centralizar la lectura y validación de datos
- * introducidos por teclado desde la interfaz de texto.
+ * Clase con metodos sencillos para pedir datos por teclado al usuario.
  */
 public class ConsolaUtils {
 
-    // Flujo único de lectura sobre la entrada estándar para evitar problemas con múltiples cierres
-    private static final BufferedReader LECTOR = new BufferedReader(new InputStreamReader(System.in));
+    // Scanner para leer lo que escribe el usuario en la consola
+    private static Scanner sc = new Scanner(System.in);
 
     /**
-     * Lee una línea de texto no vacía desde la consola, mostrando previamente un mensaje.
+     * Pide un texto por pantalla y comprueba que no este vacio.
      *
-     * @param mensaje Mensaje que se muestra al usuario para solicitar el dato.
-     * @return Cadena de texto introducida por el usuario (sin espacios extremos).
-     * @throws EntradaSalidaException Si ocurre un error de E/S o el texto está vacío.
+     * @param mensaje Texto que se muestra al usuario.
+     * @return La cadena escrita por el usuario.
+     * @throws EntradaSalidaException Si el usuario deja el campo vacio.
      */
-    public static String leerTextoNoVacio(String mensaje) throws EntradaSalidaException {
+    public static String leerTexto(String mensaje) throws EntradaSalidaException {
         System.out.print(mensaje);
-        try {
-            String linea = LECTOR.readLine();
-            if (linea == null) {
-                throw new EntradaSalidaException("No se pudo leer la entrada del usuario (fin de flujo).");
-            }
-            String textoLimpio = linea.trim();
-            if (textoLimpio.isEmpty()) {
-                throw new EntradaSalidaException("El campo no puede estar vacío.");
-            }
-            return textoLimpio;
-        } catch (IOException e) {
-            throw new EntradaSalidaException("Error al leer desde la consola.", e);
+        String texto = sc.nextLine().trim();
+
+        if (texto.isEmpty()) {
+            throw new EntradaSalidaException("No puedes dejar este campo vacio.");
         }
+
+        return texto;
     }
 
     /**
-     * Lee un número entero desde la consola, validando que el formato sea correcto.
+     * Pide un numero entero por pantalla y controla que no metan letras.
      *
-     * @param mensaje Mensaje que se muestra al usuario para solicitar el número.
-     * @return Número entero introducido por el usuario.
-     * @throws EntradaSalidaException Si ocurre un error de E/S o el valor no es un entero válido.
+     * @param mensaje Texto que se muestra al usuario.
+     * @return El numero entero introducido.
+     * @throws EntradaSalidaException Si lo introducido no es un numero entero.
      */
     public static int leerEntero(String mensaje) throws EntradaSalidaException {
-        String texto = leerTextoNoVacio(mensaje);
+        System.out.print(mensaje);
+        String texto = sc.nextLine().trim();
+
         try {
             return Integer.parseInt(texto);
         } catch (NumberFormatException e) {
-            throw new EntradaSalidaException("Debes introducir un número entero válido.", e);
+            throw new EntradaSalidaException("Tienes que escribir un numero entero.");
         }
     }
 
     /**
-     * Lee un número entero comprendido dentro de un rango cerrado [minimo, maximo].
+     * Pide un numero entero entre un minimo y un maximo.
      *
-     * @param mensaje Mensaje que se muestra al usuario.
-     * @param minimo  Valor mínimo permitido (incluido).
-     * @param maximo  Valor máximo permitido (incluido).
-     * @return Número entero válido dentro del rango especificado.
-     * @throws EntradaSalidaException Si el valor no es un entero o está fuera de rango.
+     * @param mensaje Texto que se muestra al usuario.
+     * @param min     Numero minimo permitido.
+     * @param max     Numero maximo permitido.
+     * @return El numero entero dentro del rango.
+     * @throws EntradaSalidaException Si no es un numero o esta fuera de rango.
      */
-    public static int leerEnteroEnRango(String mensaje, int minimo, int maximo) throws EntradaSalidaException {
-        int numero = leerEntero(mensaje);
-        if (numero < minimo || numero > maximo) {
-            throw new EntradaSalidaException(
-                    "El número debe estar comprendido entre " + minimo + " y " + maximo + "."
-            );
+    public static int leerEnteroRango(String mensaje, int min, int max) throws EntradaSalidaException {
+        int num = leerEntero(mensaje);
+
+        if (num < min || num > max) {
+            throw new EntradaSalidaException("El numero debe estar entre " + min + " y " + max + ".");
         }
-        return numero;
+
+        return num;
     }
 }

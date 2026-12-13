@@ -8,211 +8,138 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.IOException;
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 /**
- * Servicio encargado de gestionar la base de datos de vehículos almacenada
- * en un fichero binario de registros de longitud fija (71 bytes por registro).
- * <p>
- * Estructura fija de cada registro:
- * - Matrícula: 7 bytes (campo clave único)
- * - Marca: 32 bytes
- * - Modelo: 32 bytes
+ * Clase que se encarga de leer, escribir y modificar los registros de coches
+ * en el fichero binario de la base de datos (71 bytes por registro).
  */
 public class GestorBBDD {
 
-    // Tamaño fijo en bytes de cada campo según la especificación del registro
+    // Tamanios fijos de cada campo segun el esquema del ejercicio
     private static final int TAM_MATRICULA = 7;
     private static final int TAM_MARCA = 32;
     private static final int TAM_MODELO = 32;
     private static final int TAM_REGISTRO = TAM_MATRICULA + TAM_MARCA + TAM_MODELO;
 
-    // Codificación de 1 byte por carácter para garantizar el tamaño fijo de los campos
-    private static final Charset CODIFICACION = StandardCharsets.ISO_8859_1;
-
     /**
-     * Valida que un campo de texto no sea nulo ni esté vacío tras eliminar espacios.
+     * Copia un texto dentro del array de bytes del registro en la posicion indicada.
      *
-     * @param valor       Valor de texto a validar.
-     * @param nombreCampo Nombre descriptivo del campo para el mensaje de error.
-     * @return El texto limpio (sin espacios iniciales ni finales).
-     * @throws BbddException Si el valor es nulo o está vacío.
+     * @param registro Array de 71 bytes donde se guarda el coche.
+     * @param texto    Texto que queremos meter en el campo.
+     * @param inicio   Posicion donde empieza el campo dentro del array.
+     * @param maxBytes Cuantos bytes caben como maximo en ese campo.
      */
-    private static String validarTexto(String valor, String nombreCampo) throws BbddException {
-        if (valor == null || valor.trim().isEmpty()) {
-            throw new BbddException("El campo '" + nombreCampo + "' no puede estar vacío.");
-        }
-        return valor.trim();
-    }
-
-    /**
-     * Valida y normaliza una matrícula, asegurando que no esté vacía y no supere los 7 bytes.
-     *
-     * @param matricula Matrícula introducida.
-     * @return Matrícula normalizada en mayúsculas y sin espacios extremos.
-     * @throws BbddException Si la matrícula es vacía o supera la longitud máxima permitida.
-     */
-    private static String validarMatricula(String matricula) throws BbddException {
-        String matriculaLimpia = validarTexto(matricula, "Matrícula").toUpperCase();
-        if (matriculaLimpia.getBytes(CODIFICACION).length > TAM_MATRICULA) {
-            throw new BbddException("La matrícula no puede superar los " + TAM_MATRICULA + " caracteres.");
-        }
-        return matriculaLimpia;
-    }
-
-    /**
-     * Valida que una posición corresponda a un registro existente dentro de la lista.
-     *
-     * @param posicion Índice a comprobar.
-     * @param total    Número total de registros disponibles.
-     * @throws BbddException Si la posición está fuera del rango [0, total - 1].
-     */
-    private static void validarPosicionExistente(int posicion, int total) throws BbddException {
-        if (total == 0) {
-            throw new BbddException("La base de datos está vacía. No hay registros disponibles.");
-        }
-        if (posicion < 0 || posicion >= total) {
-            throw new BbddException("Posición fuera de rango. Debe estar entre 0 y " + (total - 1) + ".");
-        }
-    }
-
-    /**
-     * Copia una cadena de texto dentro de un array de bytes destino en el desplazamiento
-     * y con el límite máximo indicados.
-     *
-     * @param destino  Array de bytes que representa el registro completo.
-     * @param texto    Texto a escribir en el campo.
-     * @param inicio   Posición inicial (offset) dentro del registro.
-     * @param maxBytes Longitud máxima en bytes del campo.
-     */
-    private static void escribirCampo(byte[] destino, String texto, int inicio, int maxBytes) {
+    private static void copiarCampo(byte[] registro, String texto, int inicio, int maxBytes) {
         if (texto != null) {
-            byte[] bytesTexto = texto.getBytes(CODIFICACION);
-            int longitudACopiar = Math.min(bytesTexto.length, maxBytes);
-            System.arraycopy(bytesTexto, 0, destino, inicio, longitudACopiar);
+            // Pasamos el texto a bytes con ISO_8859_1 para que cada letra ocupe 1 byte
+            byte[] bytesTexto = texto.getBytes(StandardCharsets.ISO_8859_1);
+            int cantidad = Math.min(bytesTexto.length, maxBytes);
+            System.arraycopy(bytesTexto, 0, registro, inicio, cantidad);
         }
     }
 
     /**
-     * Extrae un campo de texto desde un registro de bytes y elimina los espacios de relleno.
+     * Convierte los datos de un coche (matricula, marca y modelo) en un array fijo de 71 bytes.
      *
-     * @param registro Array de 71 bytes del registro.
-     * @param inicio   Posición inicial (offset) del campo.
-     * @param maxBytes Longitud en bytes del campo.
-     * @return Texto del campo sin espacios sobrantes.
-     */
-    private static String leerCampo(byte[] registro, int inicio, int maxBytes) {
-        return new String(registro, inicio, maxBytes, CODIFICACION).trim();
-    }
-
-    /**
-     * Empaqueta los tres datos de un vehículo en un array de bytes de longitud fija (71 bytes),
-     * rellenando con espacios las posiciones no utilizadas.
-     *
-     * @param matricula Matrícula del vehículo (máx. 7 bytes).
-     * @param marca     Marca del vehículo (máx. 32 bytes).
-     * @param modelo    Modelo del vehículo (máx. 32 bytes).
-     * @return Array de 71 bytes con el registro formateado.
+     * @param matricula Matricula del coche.
+     * @param marca     Marca del coche.
+     * @param modelo    Modelo del coche.
+     * @return Array de 71 bytes con los espacios rellenos al final de cada campo.
      */
     private static byte[] empaquetarRegistro(String matricula, String marca, String modelo) {
         byte[] registro = new byte[TAM_REGISTRO];
-        // Rellenamos todo el registro con espacios en blanco para mantener el formato fijo
+        // Rellenamos todo con espacios en blanco
         Arrays.fill(registro, (byte) ' ');
 
-        escribirCampo(registro, matricula, 0, TAM_MATRICULA);
-        escribirCampo(registro, marca, TAM_MATRICULA, TAM_MARCA);
-        escribirCampo(registro, modelo, TAM_MATRICULA + TAM_MARCA, TAM_MODELO);
+        copiarCampo(registro, matricula, 0, TAM_MATRICULA);
+        copiarCampo(registro, marca, TAM_MATRICULA, TAM_MARCA);
+        copiarCampo(registro, modelo, TAM_MATRICULA + TAM_MARCA, TAM_MODELO);
 
         return registro;
     }
 
     /**
-     * Desempaqueta un registro de 71 bytes en un array de 3 cadenas:
-     * índice 0 = matrícula, índice 1 = marca, índice 2 = modelo.
+     * Saca los 3 datos de un coche a partir de un array de 71 bytes.
      *
-     * @param registro Array de 71 bytes leído del fichero.
-     * @return Array de String con los tres campos del vehículo.
+     * @param registro Array de 71 bytes leido del fichero.
+     * @return Array de String con 3 posiciones: [0] matricula, [1] marca, [2] modelo.
      */
     private static String[] desempaquetarRegistro(byte[] registro) {
-        return new String[]{
-                leerCampo(registro, 0, TAM_MATRICULA),
-                leerCampo(registro, TAM_MATRICULA, TAM_MARCA),
-                leerCampo(registro, TAM_MATRICULA + TAM_MARCA, TAM_MODELO)
-        };
+        String[] datos = new String[3];
+
+        // Leemos cada trozo del array y quitamos los espacios sobrantes con trim()
+        datos[0] = new String(registro, 0, TAM_MATRICULA, StandardCharsets.ISO_8859_1).trim();
+        datos[1] = new String(registro, TAM_MATRICULA, TAM_MARCA, StandardCharsets.ISO_8859_1).trim();
+        datos[2] = new String(registro, TAM_MATRICULA + TAM_MARCA, TAM_MODELO, StandardCharsets.ISO_8859_1).trim();
+
+        return datos;
     }
 
     /**
-     * Lee todos los registros almacenados en el fichero de base de datos binario.
-     * Si el fichero no existe aún, devuelve una lista vacía.
+     * Lee todos los registros del fichero binario y los devuelve en una lista.
      *
-     * @param rutaBbdd Ruta al fichero binario de datos (.dat).
-     * @return Lista de registros (cada registro es un array de 71 bytes).
-     * @throws BbddException Si ocurre un error de lectura o el fichero tiene un tamaño corrupto.
+     * @param rutaBbdd Ruta del fichero .dat.
+     * @return Lista con todos los registros en arrays de 71 bytes.
+     * @throws BbddException Si ocurre algun fallo al leer el fichero.
      */
-    private static List<byte[]> cargarRegistros(String rutaBbdd) throws BbddException {
-        List<byte[]> registros = new ArrayList<>();
+    private static List<byte[]> leerFichero(String rutaBbdd) throws BbddException {
+        List<byte[]> lista = new ArrayList<>();
         File fichero = new File(rutaBbdd);
 
+        // Si todavia no existe el fichero, devolvemos la lista vacia
         if (!fichero.exists()) {
-            return registros;
+            return lista;
         }
 
-        // Leemos bloques exactos de TAM_REGISTRO bytes usando FileInputStream
         try (FileInputStream fis = new FileInputStream(fichero)) {
             byte[] buffer = new byte[TAM_REGISTRO];
-            int bytesLeidos;
+            int leidos = fis.read(buffer);
 
-            while ((bytesLeidos = fis.read(buffer)) != -1) {
-                if (bytesLeidos < TAM_REGISTRO) {
-                    throw new BbddException(
-                            "El fichero de base de datos contiene un registro incompleto (" + bytesLeidos + " bytes)."
-                    );
-                }
-                registros.add(buffer);
-                // Creamos un nuevo buffer en cada iteración para no sobrescribir los ya añadidos
+            while (leidos == TAM_REGISTRO) {
+                lista.add(buffer);
+                // Creamos un array nuevo para la siguiente vuelta
                 buffer = new byte[TAM_REGISTRO];
+                leidos = fis.read(buffer);
             }
         } catch (IOException e) {
-            throw new BbddException("Error al leer el fichero de base de datos: " + e.getMessage(), e);
+            throw new BbddException("Error al leer el fichero de la base de datos.");
         }
 
-        return registros;
+        return lista;
     }
 
     /**
-     * Escribe la lista completa de registros en el fichero binario de base de datos,
-     * sobrescribiendo su contenido anterior.
+     * Guarda toda la lista de registros en el fichero binario, sobrescribiendo lo que habia.
      *
-     * @param rutaBbdd  Ruta al fichero binario de datos (.dat).
-     * @param registros Lista de registros de 71 bytes a guardar.
-     * @throws BbddException Si ocurre un error al escribir en el fichero.
+     * @param rutaBbdd Ruta del fichero .dat.
+     * @param lista    Lista de registros de 71 bytes a guardar.
+     * @throws BbddException Si ocurre algun fallo al escribir el fichero.
      */
-    private static void guardarRegistros(String rutaBbdd, List<byte[]> registros) throws BbddException {
+    private static void guardarFichero(String rutaBbdd, List<byte[]> lista) throws BbddException {
         try (FileOutputStream fos = new FileOutputStream(rutaBbdd)) {
-            for (byte[] registro : registros) {
-                fos.write(registro);
+            for (int i = 0; i < lista.size(); i++) {
+                fos.write(lista.get(i));
             }
         } catch (IOException e) {
-            throw new BbddException("Error al guardar el fichero de base de datos: " + e.getMessage(), e);
+            throw new BbddException("Error al guardar en el fichero de la base de datos.");
         }
     }
 
     /**
-     * Busca la posición de un registro en la lista comparando su matrícula (campo clave).
+     * Busca la posicion de un coche en la lista usando su matricula.
      *
-     * @param registros Lista de registros cargados en memoria.
-     * @param matricula Matrícula a buscar (no distingue mayúsculas/minúsculas).
-     * @return Índice del registro si se encuentra, o -1 si no existe.
+     * @param lista     Lista de registros cargados.
+     * @param matricula Matricula a buscar.
+     * @return La posicion del coche si existe, o -1 si no se encuentra.
      */
-    private static int buscarPosicionPorMatricula(List<byte[]> registros, String matricula) {
-        String objetivo = matricula.trim();
-        for (int i = 0; i < registros.size(); i++) {
-            String matriculaActual = leerCampo(registros.get(i), 0, TAM_MATRICULA);
-            if (matriculaActual.equalsIgnoreCase(objetivo)) {
+    private static int buscarPorMatricula(List<byte[]> lista, String matricula) {
+        for (int i = 0; i < lista.size(); i++) {
+            String[] datos = desempaquetarRegistro(lista.get(i));
+            if (datos[0].equalsIgnoreCase(matricula.trim())) {
                 return i;
             }
         }
@@ -220,189 +147,189 @@ public class GestorBBDD {
     }
 
     /**
-     * Carga los registros desde un fichero CSV y los añade al fichero de base de datos,
-     * evitando duplicados por el campo clave (matrícula).
+     * Carga los coches desde un fichero CSV y los guarda en la base de datos sin repetir matriculas.
      *
-     * @param rutaCsv  Ruta del fichero CSV de origen.
-     * @param rutaBbdd Ruta del fichero binario de base de datos (.dat).
-     * @return Número de registros nuevos insertados desde el CSV.
-     * @throws BbddException Si el CSV no existe, tiene un formato inválido o falla la E/S.
+     * @param rutaCsv  Ruta del fichero CSV.
+     * @param rutaBbdd Ruta del fichero .dat.
+     * @throws BbddException Si el CSV no existe o hay un error al leerlo o guardarlo.
      */
-    public static int cargarDesdeCsv(String rutaCsv, String rutaBbdd) throws BbddException {
+    public static void cargarDesdeCsv(String rutaCsv, String rutaBbdd) throws BbddException {
         File ficheroCsv = new File(rutaCsv);
-        if (!ficheroCsv.exists() || !ficheroCsv.isFile()) {
-            throw new BbddException("No se encontró el fichero CSV en la ruta: " + rutaCsv);
+        if (!ficheroCsv.exists()) {
+            throw new BbddException("No se ha encontrado el fichero CSV: " + rutaCsv);
         }
 
-        List<byte[]> registros = cargarRegistros(rutaBbdd);
-        int insertados = 0;
+        List<byte[]> lista = leerFichero(rutaBbdd);
 
-        try (BufferedReader br = new BufferedReader(new FileReader(ficheroCsv, StandardCharsets.UTF_8))) {
-            // Saltamos la primera línea correspondiente a la cabecera del CSV
-            String cabecera = br.readLine();
-            if (cabecera == null) {
-                throw new BbddException("El fichero CSV está vacío.");
-            }
+        try (BufferedReader br = new BufferedReader(new FileReader(ficheroCsv))) {
+            // Leemos la primera linea (cabecera) para saltarla
+            br.readLine();
 
             String linea;
             while ((linea = br.readLine()) != null) {
-                if (linea.trim().isEmpty()) {
-                    continue;
-                }
+                if (!linea.trim().isEmpty()) {
+                    String[] partes = linea.split(",");
+                    if (partes.length == 3) {
+                        String matricula = partes[0].trim().toUpperCase();
+                        String marca = partes[1].trim();
+                        String modelo = partes[2].trim();
 
-                String[] partes = linea.split(",");
-                if (partes.length != 3) {
-                    throw new BbddException("Línea con formato incorrecto en el CSV: " + linea);
-                }
-
-                String matricula = validarMatricula(partes[0]);
-                String marca = validarTexto(partes[1], "Marca");
-                String modelo = validarTexto(partes[2], "Modelo");
-
-                // Solo insertamos si no existe ya un vehículo con esa matrícula
-                if (buscarPosicionPorMatricula(registros, matricula) == -1) {
-                    registros.add(empaquetarRegistro(matricula, marca, modelo));
-                    insertados++;
+                        // Solo lo metemos si la matricula no estaba ya guardada
+                        if (buscarPorMatricula(lista, matricula) == -1) {
+                            byte[] registro = empaquetarRegistro(matricula, marca, modelo);
+                            lista.add(registro);
+                        }
+                    }
                 }
             }
 
-            guardarRegistros(rutaBbdd, registros);
-            return insertados;
+            guardarFichero(rutaBbdd, lista);
         } catch (IOException e) {
-            throw new BbddException("Error al leer el fichero CSV: " + e.getMessage(), e);
+            throw new BbddException("Error al leer el fichero CSV.");
         }
     }
 
     /**
-     * Inserta un nuevo coche en una posición concreta del fichero, desplazando una posición
-     * hacia adelante el registro que ocupaba ese lugar y todos los posteriores.
+     * Inserta un coche en una posicion concreta y desplaza los siguientes una posicion.
      *
-     * @param rutaBbdd  Ruta del fichero binario de datos.
-     * @param posicion  Posición de inserción (entre 0 y el total actual de registros).
-     * @param matricula Matrícula del vehículo (única).
-     * @param marca     Marca del vehículo.
-     * @param modelo    Modelo del vehículo.
-     * @throws BbddException Si la posición es inválida, algún campo es erróneo o la matrícula ya existe.
+     * @param rutaBbdd  Ruta del fichero .dat.
+     * @param posicion  Posicion donde insertar.
+     * @param matricula Matricula del coche.
+     * @param marca     Marca del coche.
+     * @param modelo    Modelo del coche.
+     * @throws BbddException Si la posicion no es valida, la matricula esta vacia/repetida o supera 7 letras.
      */
     public static void insertarEnPosicion(String rutaBbdd, int posicion, String matricula, String marca, String modelo)
             throws BbddException {
-        List<byte[]> registros = cargarRegistros(rutaBbdd);
+        List<byte[]> lista = leerFichero(rutaBbdd);
 
-        // Permitimos insertar hasta registros.size() para poder añadir también al final
-        if (posicion < 0 || posicion > registros.size()) {
-            throw new BbddException("Posición no válida. Debe estar entre 0 y " + registros.size() + ".");
+        if (posicion < 0 || posicion > lista.size()) {
+            throw new BbddException("Posicion no valida. Tiene que estar entre 0 y " + lista.size() + ".");
         }
 
-        String matriculaLimpia = validarMatricula(matricula);
-        String marcaLimpia = validarTexto(marca, "Marca");
-        String modeloLimpio = validarTexto(modelo, "Modelo");
-
-        if (buscarPosicionPorMatricula(registros, matriculaLimpia) != -1) {
-            throw new BbddException("Ya existe un coche registrado con la matrícula " + matriculaLimpia + ".");
+        String matLimpia = matricula.trim().toUpperCase();
+        if (matLimpia.isEmpty() || matLimpia.length() > TAM_MATRICULA) {
+            throw new BbddException("La matricula no puede estar vacia ni tener mas de 7 caracteres.");
         }
 
-        // List.add(posicion, elemento) desplaza automáticamente los elementos posteriores
-        registros.add(posicion, empaquetarRegistro(matriculaLimpia, marcaLimpia, modeloLimpio));
-        guardarRegistros(rutaBbdd, registros);
+        if (buscarPorMatricula(lista, matLimpia) != -1) {
+            throw new BbddException("Ya existe un coche con la matricula " + matLimpia + ".");
+        }
+
+        byte[] nuevo = empaquetarRegistro(matLimpia, marca.trim(), modelo.trim());
+        // Al hacer add(posicion, nuevo) se desplazan los demas automaticamente
+        lista.add(posicion, nuevo);
+
+        guardarFichero(rutaBbdd, lista);
     }
 
     /**
-     * Ordena todos los registros del fichero de base de datos alfabéticamente por matrícula.
+     * Ordena todos los registros del fichero de menor a mayor por su matricula.
      *
-     * @param rutaBbdd Ruta del fichero binario de datos.
-     * @throws BbddException Si la base de datos está vacía o ocurre un error de E/S.
+     * @param rutaBbdd Ruta del fichero .dat.
+     * @throws BbddException Si la base de datos esta vacia o falla el fichero.
      */
     public static void ordenarPorMatricula(String rutaBbdd) throws BbddException {
-        List<byte[]> registros = cargarRegistros(rutaBbdd);
-        if (registros.isEmpty()) {
-            throw new BbddException("No hay registros que ordenar en la base de datos.");
+        List<byte[]> lista = leerFichero(rutaBbdd);
+
+        if (lista.isEmpty()) {
+            throw new BbddException("No hay coches para ordenar.");
         }
 
-        registros.sort((reg1, reg2) -> {
-            String mat1 = leerCampo(reg1, 0, TAM_MATRICULA);
-            String mat2 = leerCampo(reg2, 0, TAM_MATRICULA);
-            return mat1.compareToIgnoreCase(mat2);
-        });
+        // Ordenacion sencilla comparando de dos en dos (metodo de la burbuja)
+        for (int i = 0; i < lista.size() - 1; i++) {
+            for (int j = i + 1; j < lista.size(); j++) {
+                String mat1 = desempaquetarRegistro(lista.get(i))[0];
+                String mat2 = desempaquetarRegistro(lista.get(j))[0];
 
-        guardarRegistros(rutaBbdd, registros);
+                if (mat1.compareToIgnoreCase(mat2) > 0) {
+                    byte[] aux = lista.get(i);
+                    lista.set(i, lista.get(j));
+                    lista.set(j, aux);
+                }
+            }
+        }
+
+        guardarFichero(rutaBbdd, lista);
     }
 
     /**
-     * Borra el registro situado en la posición indicada.
+     * Borra el coche que esta en la posicion indicada.
      *
-     * @param rutaBbdd Ruta del fichero binario de datos.
-     * @param posicion Posición del registro a eliminar.
-     * @throws BbddException Si la posición no es válida o ocurre un error de E/S.
+     * @param rutaBbdd Ruta del fichero .dat.
+     * @param posicion Posicion del coche a borrar.
+     * @throws BbddException Si la posicion esta fuera de rango.
      */
     public static void borrarPorPosicion(String rutaBbdd, int posicion) throws BbddException {
-        List<byte[]> registros = cargarRegistros(rutaBbdd);
-        validarPosicionExistente(posicion, registros.size());
+        List<byte[]> lista = leerFichero(rutaBbdd);
 
-        registros.remove(posicion);
-        guardarRegistros(rutaBbdd, registros);
-    }
-
-    /**
-     * Busca un vehículo por su matrícula y elimina su registro del fichero.
-     *
-     * @param rutaBbdd  Ruta del fichero binario de datos.
-     * @param matricula Matrícula del coche que se desea borrar.
-     * @throws BbddException Si la matrícula no es válida, no existe o falla el acceso al fichero.
-     */
-    public static void borrarPorMatricula(String rutaBbdd, String matricula) throws BbddException {
-        String matriculaLimpia = validarMatricula(matricula);
-        List<byte[]> registros = cargarRegistros(rutaBbdd);
-
-        int posicion = buscarPosicionPorMatricula(registros, matriculaLimpia);
-        if (posicion == -1) {
-            throw new BbddException("No existe ningún coche con la matrícula " + matriculaLimpia + ".");
+        if (posicion < 0 || posicion >= lista.size()) {
+            throw new BbddException("Posicion no valida.");
         }
 
-        registros.remove(posicion);
-        guardarRegistros(rutaBbdd, registros);
+        lista.remove(posicion);
+        guardarFichero(rutaBbdd, lista);
     }
 
     /**
-     * Modifica la marca y el modelo de un registro en una posición dada,
-     * manteniendo intacto su campo matrícula.
+     * Busca un coche por su matricula y lo borra del fichero.
      *
-     * @param rutaBbdd    Ruta del fichero binario de datos.
-     * @param posicion    Posición del registro a modificar.
-     * @param nuevaMarca  Nueva marca del vehículo.
-     * @param nuevoModelo Nuevo modelo del vehículo.
-     * @throws BbddException Si la posición está fuera de rango o los campos nuevos están vacíos.
+     * @param rutaBbdd  Ruta del fichero .dat.
+     * @param matricula Matricula del coche a borrar.
+     * @throws BbddException Si no existe ningun coche con esa matricula.
+     */
+    public static void borrarPorMatricula(String rutaBbdd, String matricula) throws BbddException {
+        List<byte[]> lista = leerFichero(rutaBbdd);
+        int pos = buscarPorMatricula(lista, matricula);
+
+        if (pos == -1) {
+            throw new BbddException("No se ha encontrado ningun coche con esa matricula.");
+        }
+
+        // Reutilizamos el metodo de borrar por posicion para no repetir codigo
+        borrarPorPosicion(rutaBbdd, pos);
+    }
+
+    /**
+     * Modifica la marca y el modelo de un coche en una posicion, sin tocar su matricula.
+     *
+     * @param rutaBbdd    Ruta del fichero .dat.
+     * @param posicion    Posicion del coche a modificar.
+     * @param nuevaMarca  Nueva marca.
+     * @param nuevoModelo Nuevo modelo.
+     * @throws BbddException Si la posicion no es valida.
      */
     public static void modificarRegistro(String rutaBbdd, int posicion, String nuevaMarca, String nuevoModelo)
             throws BbddException {
-        List<byte[]> registros = cargarRegistros(rutaBbdd);
-        validarPosicionExistente(posicion, registros.size());
+        List<byte[]> lista = leerFichero(rutaBbdd);
 
-        String marcaLimpia = validarTexto(nuevaMarca, "Marca");
-        String modeloLimpio = validarTexto(nuevoModelo, "Modelo");
+        if (posicion < 0 || posicion >= lista.size()) {
+            throw new BbddException("Posicion no valida.");
+        }
 
-        // Conservamos la matrícula original tal como exige el enunciado
-        String matriculaOriginal = leerCampo(registros.get(posicion), 0, TAM_MATRICULA);
-        registros.set(posicion, empaquetarRegistro(matriculaOriginal, marcaLimpia, modeloLimpio));
+        // Sacamos la matricula original para mantenerla igual
+        String[] cocheActual = desempaquetarRegistro(lista.get(posicion));
+        byte[] cocheModificado = empaquetarRegistro(cocheActual[0], nuevaMarca.trim(), nuevoModelo.trim());
 
-        guardarRegistros(rutaBbdd, registros);
+        lista.set(posicion, cocheModificado);
+        guardarFichero(rutaBbdd, lista);
     }
 
     /**
-     * Devuelve todos los registros de la base de datos desempaquetados en arrays de String
-     * para su visualización en la interfaz de usuario.
+     * Devuelve todos los coches de la base de datos listos para mostrarlos por pantalla.
      *
-     * @param rutaBbdd Ruta del fichero binario de datos.
-     * @return Lista de arrays [matrícula, marca, modelo].
+     * @param rutaBbdd Ruta del fichero .dat.
+     * @return Lista de arrays de String con [matricula, marca, modelo].
      * @throws BbddException Si ocurre un error al leer el fichero.
      */
     public static List<String[]> obtenerTodosLosRegistros(String rutaBbdd) throws BbddException {
-        List<byte[]> registros = cargarRegistros(rutaBbdd);
-        List<String[]> resultado = new ArrayList<>(registros.size());
+        List<byte[]> lista = leerFichero(rutaBbdd);
+        List<String[]> coches = new ArrayList<>();
 
-        for (byte[] registro : registros) {
-            resultado.add(desempaquetarRegistro(registro));
+        for (int i = 0; i < lista.size(); i++) {
+            coches.add(desempaquetarRegistro(lista.get(i)));
         }
 
-        return resultado;
+        return coches;
     }
 }
