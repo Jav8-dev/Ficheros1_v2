@@ -7,7 +7,7 @@ import java.util.Scanner;
 /**
  * Clase con metodos sencillos para pedir datos por teclado al usuario.
  */
-public class ConsolaUtils {
+public class MiEntradaSalida {
 
     // Scanner para leer lo que escribe el usuario en la consola
     private static Scanner sc = new Scanner(System.in);

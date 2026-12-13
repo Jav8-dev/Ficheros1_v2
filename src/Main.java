@@ -1,7 +1,7 @@
 import exceptions.BbddException;
 import exceptions.EntradaSalidaException;
 import service.GestorBBDD;
-import utils.ConsolaUtils;
+import utils.MiEntradaSalida;
 
 import java.util.List;
 
@@ -23,7 +23,7 @@ public class Main {
         while (seguir) {
             try {
                 mostrarMenu();
-                int opcion = ConsolaUtils.leerEnteroRango("Elige una opcion (1-7): ", 1, 7);
+                int opcion = MiEntradaSalida.leerEnteroRango("Elige una opcion (1-7): ", 1, 7);
 
                 switch (opcion) {
                     case 1:
@@ -34,10 +34,10 @@ public class Main {
 
                     case 2:
                         // Insertar un coche en una posicion concreta
-                        int posInsertar = ConsolaUtils.leerEntero("Introduce la posicion: ");
-                        String matricula = ConsolaUtils.leerTexto("Introduce la matricula (max 7 caracteres): ");
-                        String marca = ConsolaUtils.leerTexto("Introduce la marca: ");
-                        String modelo = ConsolaUtils.leerTexto("Introduce el modelo: ");
+                        int posInsertar = MiEntradaSalida.leerEntero("Introduce la posicion: ");
+                        String matricula = MiEntradaSalida.leerTexto("Introduce la matricula (max 7 caracteres): ");
+                        String marca = MiEntradaSalida.leerTexto("Introduce la marca: ");
+                        String modelo = MiEntradaSalida.leerTexto("Introduce el modelo: ");
 
                         GestorBBDD.insertarEnPosicion(rutaBbdd, posInsertar, matricula, marca, modelo);
                         System.out.println("Coche insertado correctamente.");
@@ -53,13 +53,13 @@ public class Main {
                         // Borrar por posicion o por matricula
                         System.out.println("1. Borrar por posicion");
                         System.out.println("2. Borrar por matricula");
-                        int tipoBorrado = ConsolaUtils.leerEnteroRango("Elige una opcion (1-2): ", 1, 2);
+                        int tipoBorrado = MiEntradaSalida.leerEnteroRango("Elige una opcion (1-2): ", 1, 2);
 
                         if (tipoBorrado == 1) {
-                            int posBorrar = ConsolaUtils.leerEntero("Introduce la posicion a borrar: ");
+                            int posBorrar = MiEntradaSalida.leerEntero("Introduce la posicion a borrar: ");
                             GestorBBDD.borrarPorPosicion(rutaBbdd, posBorrar);
                         } else {
-                            String matBorrar = ConsolaUtils.leerTexto("Introduce la matricula a borrar: ");
+                            String matBorrar = MiEntradaSalida.leerTexto("Introduce la matricula a borrar: ");
                             GestorBBDD.borrarPorMatricula(rutaBbdd, matBorrar);
                         }
                         System.out.println("Coche borrado correctamente.");
@@ -67,9 +67,9 @@ public class Main {
 
                     case 5:
                         // Modificar marca y modelo de una posicion dada
-                        int posModificar = ConsolaUtils.leerEntero("Introduce la posicion a modificar: ");
-                        String nuevaMarca = ConsolaUtils.leerTexto("Introduce la nueva marca: ");
-                        String nuevoModelo = ConsolaUtils.leerTexto("Introduce el nuevo modelo: ");
+                        int posModificar = MiEntradaSalida.leerEntero("Introduce la posicion a modificar: ");
+                        String nuevaMarca = MiEntradaSalida.leerTexto("Introduce la nueva marca: ");
+                        String nuevoModelo = MiEntradaSalida.leerTexto("Introduce el nuevo modelo: ");
 
                         GestorBBDD.modificarRegistro(rutaBbdd, posModificar, nuevaMarca, nuevoModelo);
                         System.out.println("Coche modificado correctamente.");
