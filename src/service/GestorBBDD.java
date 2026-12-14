@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -291,24 +292,25 @@ public class GestorBBDD {
             throw new BbddException("No hay coches para ordenar.");
         }
 
-        // Ordenacion clasica de burbuja comparando las matriculas de dos en dos
-        for (int i = 0; i < lista.size() - 1; i++) {
-            for (int j = i + 1; j < lista.size(); j++) {
-                // Sacamos la matricula de cada uno de los dos registros a comparar
-                String mat1 = desempaquetarRegistro(lista.get(i))[0];
-                String mat2 = desempaquetarRegistro(lista.get(j))[0];
+        // 1. Sacamos solo las matriculas a una lista de Strings
+        List<String> matriculas = new ArrayList<>();
+        for (int i = 0; i < lista.size(); i++) {
+            String matricula = desempaquetarRegistro(lista.get(i))[0];
+            matriculas.add(matricula);
+        }
 
-                // Si mat1 va despues alfabeticamente que mat2, los intercambiamos
-                if (mat1.compareToIgnoreCase(mat2) > 0) {
-                    byte[] aux = lista.get(i);
-                    lista.set(i, lista.get(j));
-                    lista.set(j, aux);
-                }
-            }
+        // 2. Ordenamos las matriculas alfabeticamente (sin distinguir mayusculas)
+        Collections.sort(matriculas, String.CASE_INSENSITIVE_ORDER);
+
+        // 3. Reconstruimos la lista de registros siguiendo el orden de las matriculas
+        List<byte[]> listaOrdenada = new ArrayList<>();
+        for (int i = 0; i < matriculas.size(); i++) {
+            int pos = buscarPorMatricula(lista, matriculas.get(i));
+            listaOrdenada.add(lista.get(pos));
         }
 
         // Guardamos la lista ya ordenada en el fichero .dat
-        guardarFichero(rutaBbdd, lista);
+        guardarFichero(rutaBbdd, listaOrdenada);
     }
 
     /**
